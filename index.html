@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+
+<title>Tennis Pro Final</title>
+
+<style>
+body {
+  margin:0;
+  text-align:center;
+  background:#0a0a0a;
+  color:#00ffff;
+  font-family:sans-serif;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+
+/* 拡大防止 */
+html, body {
+  touch-action: manipulation;
+}
+
+canvas {
+  display:block;
+  margin:auto;
+  width:95vw;
+  max-width:800px;
+  height:auto;
+  border:3px solid #00ffff;
+  background:#2e8b57;
+  box-shadow:0 0 20px #00ffff;
+}
+
+.controls {
+  display:flex;
+  justify-content:space-around;
+  width:100%;
+  max-width:600px;
+}
+
+button {
+  font-size:20px;
+  padding:15px;
+  margin:10px;
+  width:120px;
+  background:#111;
+  color:#00ffff;
+  border:2px solid #00ffff;
+  border-radius:10px;
+}
+
+button:active {
+  background:#00ffff;
+  color:black;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🎾 PRO TENNIS</h2>
+
+<button onclick="aiMode = !aiMode">AI ON/OFF</button>
+
+<br>
+
+<button id="startBtn" onclick="startGame()">START</button>
+
+<input id="roomCode" placeholder="ルームコード">
+<button onclick="joinRoom()">オンライン</button>
+
+<canvas id="game" width="800" height="400"></canvas>
+
+<button id="restartBtn" onclick="restartGame()" style="display:none;">Try Again</button>
+
+<div class="controls">
+  <div>
+    <button ontouchstart="keys.up1=true" ontouchend="keys.up1=false">⬆</button><br>
+    <button ontouchstart="keys.down1=true" ontouchend="keys.down1=false">⬇</button>
+  </div>
+
+  <div>
+    <button ontouchstart="keys.up2=true" ontouchend="keys.up2=false">⬆</button><br>
+    <button ontouchstart="keys.down2=true" ontouchend="keys.down2=false">⬇</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+// 状態
+let started = false;
+let onlineMode = false;
+
+// ゲーム変数
+let leftY = 150;
+let rightY = 150;
+
+let ballX = 400;
+let ballY = 200;
+let ballDX = 2.5;
+let ballDY = 1.5;
+
+let leftScore = 0;
+let rightScore = 0;
+
+let time = 60;
+let gameOver = false;
+
+let aiMode = false;
+let keys = {};
+
+// START
+function startGame(){
+  started = true;
+  document.getElementById("startBtn").style.display="none";
+}
+
+// リスタート
+function restartGame(){
+  leftScore = 0;
+  rightScore = 0;
+  time = 60;
+  gameOver = false;
+  started = false;
+
+  document.getElementById("restartBtn").style.display="none";
+  document.getElementById("startBtn").style.display="inline";
+}
+
+// オンライン（仮）
+function joinRoom(){
+  const code = document.getElementById("roomCode").value;
+  if(code===""){
+    alert("コード入れて！");
+    return;
+  }
+  onlineMode = true;
+  alert("オンライン準備OK（本格は次ステップ）");
+}
+
+// タイマー
+setInterval(()=>{
+  if(started && !gameOver){
+    time--;
+    if(time<=0) gameOver = true;
+  }
+},1000);
+
+// 更新
+function update(){
+  if(!started || gameOver) return;
+
+  if(keys.up1) leftY -= 5;
+  if(keys.down1) leftY += 5;
+
+  if(aiMode){
+    if(rightY + 50 < ballY) rightY += 3;
+    else rightY -= 3;
+  } else {
+    if(keys.up2) rightY -= 5;
+    if(keys.down2) rightY += 5;
+  }
+
+  ballX += ballDX;
+  ballY += ballDY;
+
+  if(ballY < 0 || ballY > 400) ballDY *= -1;
+
+  if(ballX < 20 && ballY > leftY && ballY < leftY+100){
+    ballDX = Math.abs(ballDX)*1.05;
+  }
+
+  if(ballX > 780 && ballY > rightY && ballY < rightY+100){
+    ballDX = -Math.abs(ballDX)*1.05;
+  }
+
+  if(ballX < 0){
+    rightScore++;
+    reset();
+  }
+
+  if(ballX > 800){
+    leftScore++;
+    reset();
+  }
+}
+
+function reset(){
+  ballX = 400;
+  ballY = 200;
+  ballDX *= -1;
+}
+
+// 描画
+function draw(){
+  ctx.clearRect(0,0,800,400);
+
+  ctx.fillStyle = "#2e8b57";
+  ctx.fillRect(0,0,800,400);
+
+  ctx.strokeStyle = "#00ffff";
+  ctx.strokeRect(0,0,800,400);
+
+  ctx.beginPath();
+  ctx.moveTo(400,0);
+  ctx.lineTo(400,400);
+  ctx.stroke();
+
+  ctx.fillStyle = "#ff0040";
+  ctx.fillRect(0, leftY, 10, 100);
+
+  ctx.fillStyle = "#0080ff";
+  ctx.fillRect(790, rightY, 10, 100);
+
+  ctx.fillStyle = "#00ffff";
+  ctx.beginPath();
+  ctx.arc(ballX,ballY,8,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.font="30px sans-serif";
+  ctx.fillText(leftScore,200,50);
+  ctx.fillText(rightScore,600,50);
+
+  ctx.fillText("残り:"+time+"秒",330,30);
+
+  if(!started){
+    ctx.font="40px sans-serif";
+    ctx.fillText("PRESS START",250,200);
+  }
+
+  if(gameOver){
+    ctx.font="40px sans-serif";
+    ctx.fillText("FINISH!",300,200);
+    document.getElementById("restartBtn").style.display="inline";
+  }
+}
+
+// ループ
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+
+// 拡大・コピー防止
+let lastTouch = 0;
+document.addEventListener("touchend", function(e){
+  let now = new Date().getTime();
+  if(now - lastTouch <= 300){
+    e.preventDefault();
+  }
+  lastTouch = now;
+}, false);
+
+document.addEventListener("contextmenu", e => e.preventDefault());
+</script>
+
+</body>
+</html
